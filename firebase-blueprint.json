@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and preferences for NearHelp Kadapa & Andhra Pradesh",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full display name"
+        },
+        "email": {
+          "type": "string",
+          "description": "Account email address"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional Indian mobile number"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["CUSTOMER", "PROFESSIONAL", "ADMIN"],
+          "description": "Marketplace role; clients cannot self-assign ADMIN"
+        },
+        "location": {
+          "type": "string",
+          "description": "Primary city or town in Andhra Pradesh"
+        },
+        "state": {
+          "type": "string",
+          "description": "State name, default Andhra Pradesh"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ml"],
+          "description": "Preferred UI language (English or Malayalam)"
+        },
+        "photoUri": {
+          "type": "string",
+          "description": "Optional profile photo URL or local picker URI string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "displayName", "email", "role", "location", "state", "language", "createdAt", "updatedAt"]
+    },
+    "ProfessionalProfile": {
+      "title": "ProfessionalProfile",
+      "description": "Public non-PII service professional directory listing in Kadapa and Andhra Pradesh",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the professional owner"
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Public service or technician name"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ELECTRICIAN", "PLUMBER", "CLEANING", "AC_REPAIR", "CARPENTRY", "PAINTING", "APPLIANCE", "PEST_CONTROL"],
+          "description": "Primary service category"
+        },
+        "location": {
+          "type": "string",
+          "description": "City/town in Kadapa district or Andhra Pradesh"
+        },
+        "district": {
+          "type": "string",
+          "description": "District name such as Kadapa, Annamayya, Tirupati, Kurnool, Nellore"
+        },
+        "state": {
+          "type": "string",
+          "description": "Andhra Pradesh"
+        },
+        "hourlyRateInr": {
+          "type": "integer",
+          "description": "Hourly service charge in INR"
+        },
+        "experienceYears": {
+          "type": "integer",
+          "description": "Years of field experience"
+        },
+        "bio": {
+          "type": "string",
+          "description": "Public summary of services offered"
+        },
+        "skills": {
+          "type": "array",
+          "description": "Up to 10 short skill labels"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether currently accepting bookings"
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Admin-verified badge"
+        },
+        "ratingAvg": {
+          "type": "number",
+          "description": "Average star rating from 0 to 5"
+        },
+        "reviewCount": {
+          "type": "integer",
+          "description": "Total number of customer reviews"
+        },
+        "completedJobs": {
+          "type": "integer",
+          "description": "Total number of completed jobs"
+        },
+        "serviceRadiusKm": {
+          "type": "integer",
+          "description": "Coverage radius in kilometers"
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional public HTTPS avatar URL"
+        },
+        "commissionOverridePct": {
+          "type": "number",
+          "description": "Optional admin-only commission percentage override"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["ownerId", "businessName", "category", "location", "district", "state", "hourlyRateInr", "experienceYears", "bio", "skills", "available", "verified", "ratingAvg", "reviewCount", "completedJobs", "serviceRadiusKm", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Customer service booking with commission breakdown in INR",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "description": "Customer Firebase Auth UID" },
+        "customerName": { "type": "string", "description": "Customer display name" },
+        "proId": { "type": "string", "description": "Referenced ProfessionalProfile document ID" },
+        "proOwnerId": { "type": "string", "description": "Owner UID of the referenced professional" },
+        "proName": { "type": "string", "description": "Professional business name snapshot" },
+        "category": { "type": "string", "enum": ["ELECTRICIAN", "PLUMBER", "CLEANING", "AC_REPAIR", "CARPENTRY", "PAINTING", "APPLIANCE", "PEST_CONTROL"] },
+        "location": { "type": "string", "description": "Service town/city in Andhra Pradesh" },
+        "addressNote": { "type": "string", "description": "Service address and landmark visible only to parties and admin" },
+        "serviceDate": { "type": "string", "description": "Scheduled date YYYY-MM-DD" },
+        "timeSlot": { "type": "string", "description": "Selected arrival slot" },
+        "hoursBooked": { "type": "integer", "description": "Estimated hours booked (1..24)" },
+        "baseAmountInr": { "type": "number", "description": "Subtotal service charge in INR" },
+        "commissionPct": { "type": "number", "description": "Platform commission percentage at booking time" },
+        "commissionInr": { "type": "number", "description": "Platform commission amount in INR" },
+        "proPayoutInr": { "type": "number", "description": "Net payout for professional in INR" },
+        "notes": { "type": "string", "description": "Optional job description notes" },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+        "reviewed": { "type": "boolean", "description": "Whether customer has submitted a review" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["customerId", "customerName", "proId", "proOwnerId", "proName", "category", "location", "addressNote", "serviceDate", "timeSlot", "hoursBooked", "baseAmountInr", "commissionPct", "commissionInr", "proPayoutInr", "status", "reviewed", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer rating and review linked to a completed booking",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "description": "Completed Booking document ID" },
+        "proId": { "type": "string", "description": "Reviewed ProfessionalProfile document ID" },
+        "customerId": { "type": "string", "description": "Reviewer Firebase Auth UID" },
+        "customerName": { "type": "string", "description": "Reviewer display name" },
+        "rating": { "type": "integer", "description": "Star rating 1 to 5" },
+        "comment": { "type": "string", "description": "Customer review text" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["bookingId", "proId", "customerId", "customerName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global marketplace commission settings managed by administrators",
+      "type": "object",
+      "properties": {
+        "defaultCommissionPct": { "type": "number", "description": "Default platform commission percentage (0..40)" },
+        "minimumBookingInr": { "type": "number", "description": "Minimum booking subtotal in INR" },
+        "platformFeeInr": { "type": "number", "description": "Fixed convenience fee in INR" },
+        "regionName": { "type": "string", "description": "Operating region name" },
+        "currencyCode": { "type": "string", "description": "Currency code (INR)" },
+        "supportEmail": { "type": "string", "description": "Support contact email" },
+        "updatedBy": { "type": "string", "description": "Admin UID of last editor" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["defaultCommissionPct", "minimumBookingInr", "platformFeeInr", "regionName", "currencyCode", "supportEmail", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated private user profiles"
+    },
+    "/professionals/{proId}": {
+      "schema": { "$ref": "#/entities/ProfessionalProfile" },
+      "description": "Public non-PII marketplace listings scoped to Andhra Pradesh"
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Bookings accessible only to customer, professional owner, or admin"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer reviews linked to completed bookings"
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Platform commission settings readable by signed-in users and editable by admins"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Admin allowlist documents readable only by the matching user"
+    }
+  }
+}

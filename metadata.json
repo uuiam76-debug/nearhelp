@@ -1,0 +1,6 @@
+{
+  "name": "NearHelp",
+  "description": "Local services marketplace connecting customers with trusted professionals in Tirur and Malappuram, Kerala.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

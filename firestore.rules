@@ -1,0 +1,374 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'uuiam76@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidCategory(category) {
+      return category in [
+        'ELECTRICIAN', 'PLUMBER', 'CLEANING', 'AC_REPAIR',
+        'CARPENTRY', 'PAINTING', 'APPLIANCE', 'PEST_CONTROL'
+      ];
+    }
+
+    function isValidBookingStatus(status) {
+      return status in ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+    }
+
+    function isTimestampValid(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 20)) &&
+        data.role in ['CUSTOMER', 'PROFESSIONAL', 'ADMIN'] &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 80 &&
+        data.state is string && data.state.size() >= 2 && data.state.size() <= 60 &&
+        data.language in ['en', 'ml'] &&
+        (!('photoUri' in data) || data.photoUri == null || (data.photoUri is string && data.photoUri.size() <= 500)) &&
+        isTimestampValid(data.createdAt) &&
+        isTimestampValid(data.updatedAt);
+    }
+
+    function isValidProfessionalProfile(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 80 &&
+        isValidCategory(data.category) &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 80 &&
+        data.district is string && data.district.size() >= 2 && data.district.size() <= 60 &&
+        data.state == 'Andhra Pradesh' &&
+        data.hourlyRateInr is int && data.hourlyRateInr >= 50 && data.hourlyRateInr <= 25000 &&
+        data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60 &&
+        data.bio is string && data.bio.size() <= 600 &&
+        data.skills is list && data.skills.size() <= 10 &&
+        (data.skills.size() == 0 || (data.skills[0] is string && data.skills[0].size() <= 40)) &&
+        data.available is bool &&
+        data.verified is bool &&
+        data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+        data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000 &&
+        data.completedJobs is int && data.completedJobs >= 0 && data.completedJobs <= 100000 &&
+        data.serviceRadiusKm is int && data.serviceRadiusKm >= 1 && data.serviceRadiusKm <= 100 &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('commissionOverridePct' in data) || data.commissionOverridePct == null || (data.commissionOverridePct is number && data.commissionOverridePct >= 0 && data.commissionOverridePct <= 40)) &&
+        isTimestampValid(data.createdAt) &&
+        isTimestampValid(data.updatedAt);
+    }
+
+    function isValidBooking(data) {
+      return data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+        data.proId is string && isValidId(data.proId) &&
+        data.proOwnerId is string && data.proOwnerId.size() >= 1 && data.proOwnerId.size() <= 128 &&
+        data.proName is string && data.proName.size() >= 2 && data.proName.size() <= 80 &&
+        isValidCategory(data.category) &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 80 &&
+        data.addressNote is string && data.addressNote.size() >= 3 && data.addressNote.size() <= 300 &&
+        data.serviceDate is string && data.serviceDate.size() >= 8 && data.serviceDate.size() <= 20 &&
+        data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 30 &&
+        data.hoursBooked is int && data.hoursBooked >= 1 && data.hoursBooked <= 24 &&
+        data.baseAmountInr is number && data.baseAmountInr >= 50 && data.baseAmountInr <= 500000 &&
+        data.commissionPct is number && data.commissionPct >= 0 && data.commissionPct <= 40 &&
+        data.commissionInr is number && data.commissionInr >= 0 && data.commissionInr <= 200000 &&
+        data.proPayoutInr is number && data.proPayoutInr >= 0 && data.proPayoutInr <= 500000 &&
+        (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 400)) &&
+        isValidBookingStatus(data.status) &&
+        data.reviewed is bool &&
+        isTimestampValid(data.createdAt) &&
+        isTimestampValid(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.bookingId is string && isValidId(data.bookingId) &&
+        data.proId is string && isValidId(data.proId) &&
+        data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 500 &&
+        isTimestampValid(data.createdAt) &&
+        isTimestampValid(data.updatedAt);
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.defaultCommissionPct is number && data.defaultCommissionPct >= 0 && data.defaultCommissionPct <= 40 &&
+        data.minimumBookingInr is number && data.minimumBookingInr >= 50 && data.minimumBookingInr <= 10000 &&
+        data.platformFeeInr is number && data.platformFeeInr >= 0 && data.platformFeeInr <= 1000 &&
+        data.regionName is string && data.regionName.size() >= 2 && data.regionName.size() <= 100 &&
+        data.currencyCode == 'INR' &&
+        data.supportEmail is string && data.supportEmail.size() >= 3 && data.supportEmail.size() <= 120 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        isTimestampValid(data.updatedAt);
+    }
+
+    // --- 1. Admin Allowlist (Read Own Only, Writes Server/Console Only) ---
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // --- 2. Private User Profiles (Owner or Admin Only — PII Isolated) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'location', 'state', 'language', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'role', 'location', 'state', 'language', 'photoUri', 'createdAt', 'updatedAt']) &&
+        (incoming().role in ['CUSTOMER', 'PROFESSIONAL'] || (incoming().role == 'ADMIN' && isAdmin())) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'role', 'location', 'state', 'language', 'photoUri', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            (incoming().role in ['CUSTOMER', 'PROFESSIONAL'] || incoming().role == existing().role) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'role', 'location', 'state', 'language', 'photoUri', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- 3. Public Service Professionals Directory (No PII) ---
+    match /professionals/{proId} {
+      allow get: if isSignedIn() && isValidId(proId);
+      allow list: if isSignedIn() && (
+        resource.data.state == 'Andhra Pradesh' ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(proId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'ownerId', 'businessName', 'category', 'location', 'district', 'state',
+          'hourlyRateInr', 'experienceYears', 'bio', 'skills', 'available', 'verified',
+          'ratingAvg', 'reviewCount', 'completedJobs', 'serviceRadiusKm', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'businessName', 'category', 'location', 'district', 'state',
+          'hourlyRateInr', 'experienceYears', 'bio', 'skills', 'available', 'verified',
+          'ratingAvg', 'reviewCount', 'completedJobs', 'serviceRadiusKm', 'photoUrl',
+          'commissionOverridePct', 'createdAt', 'updatedAt'
+        ]) &&
+        (incoming().verified == false || isAdmin()) &&
+        incoming().ratingAvg == 0 &&
+        incoming().reviewCount == 0 &&
+        incoming().completedJobs == 0 &&
+        (!('commissionOverridePct' in incoming()) || isAdmin()) &&
+        isValidProfessionalProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(proId) &&
+        isValidProfessionalProfile(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'businessName', 'category', 'location', 'district', 'state',
+            'hourlyRateInr', 'experienceYears', 'bio', 'skills', 'available',
+            'verified', 'ratingAvg', 'reviewCount', 'completedJobs', 'serviceRadiusKm',
+            'photoUrl', 'commissionOverridePct', 'updatedAt'
+          ])) ||
+          (existing().ownerId == request.auth.uid &&
+            incoming().verified == existing().verified &&
+            incoming().ratingAvg == existing().ratingAvg &&
+            incoming().reviewCount == existing().reviewCount &&
+            incoming().completedJobs == existing().completedJobs &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'businessName', 'category', 'location', 'district', 'state',
+              'hourlyRateInr', 'experienceYears', 'bio', 'skills', 'available',
+              'serviceRadiusKm', 'photoUrl', 'updatedAt'
+            ])) ||
+          // Allow booking completion counter increment by the pro owner via status change action
+          (existing().ownerId == request.auth.uid &&
+            incoming().completedJobs == existing().completedJobs + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedJobs', 'updatedAt'])) ||
+          // Allow review aggregate update by a signed-in customer incrementing reviewCount by 1
+          (incoming().reviewCount == existing().reviewCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingAvg', 'reviewCount', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(proId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- 4. Bookings (Customer, Pro Owner, or Admin Only) ---
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (
+        existing().customerId == request.auth.uid ||
+        existing().proOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.proOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(bookingId) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().reviewed == false &&
+        incoming().keys().hasAll([
+          'customerId', 'customerName', 'proId', 'proOwnerId', 'proName',
+          'category', 'location', 'addressNote', 'serviceDate', 'timeSlot',
+          'hoursBooked', 'baseAmountInr', 'commissionPct', 'commissionInr',
+          'proPayoutInr', 'status', 'reviewed', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'customerId', 'customerName', 'proId', 'proOwnerId', 'proName',
+          'category', 'location', 'addressNote', 'serviceDate', 'timeSlot',
+          'hoursBooked', 'baseAmountInr', 'commissionPct', 'commissionInr',
+          'proPayoutInr', 'notes', 'status', 'reviewed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidBooking(incoming()) &&
+        exists(/databases/$(database)/documents/professionals/$(incoming().proId)) &&
+        get(/databases/$(database)/documents/professionals/$(incoming().proId)).data.ownerId == incoming().proOwnerId;
+
+      allow update: if isSignedIn() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().proId == existing().proId &&
+        incoming().proOwnerId == existing().proOwnerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'commissionPct', 'commissionInr', 'proPayoutInr', 'notes', 'updatedAt'
+          ])) ||
+          // Customer cancels non-terminal booking
+          (existing().customerId == request.auth.uid &&
+            existing().status in ['PENDING', 'CONFIRMED'] &&
+            incoming().status == 'CANCELLED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Customer marks completed booking as reviewed (post-completion only)
+          (existing().customerId == request.auth.uid &&
+            existing().status == 'COMPLETED' &&
+            existing().reviewed == false &&
+            incoming().reviewed == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['reviewed', 'updatedAt'])) ||
+          // Professional transitions booking status (terminal states locked)
+          (existing().proOwnerId == request.auth.uid &&
+            (
+              (existing().status == 'PENDING' && incoming().status in ['CONFIRMED', 'CANCELLED']) ||
+              (existing().status == 'CONFIRMED' && incoming().status in ['IN_PROGRESS', 'COMPLETED', 'CANCELLED']) ||
+              (existing().status == 'IN_PROGRESS' && incoming().status == 'COMPLETED')
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // --- 5. Verified Reviews (Linked to Completed Bookings) ---
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId);
+      allow list: if isSignedIn() && resource.data.proId is string;
+
+      allow create: if isSignedIn() &&
+        isValidId(reviewId) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'bookingId', 'proId', 'customerId', 'customerName',
+          'rating', 'comment', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'bookingId', 'proId', 'customerId', 'customerName',
+          'rating', 'comment', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidReview(incoming()) &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.customerId == request.auth.uid &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.proId == incoming().proId &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'COMPLETED';
+
+      allow update: if isSignedIn() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().proId == existing().proId &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (existing().customerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt'])) ||
+          isAdmin()
+        );
+
+      allow delete: if isValidId(reviewId) && (existing().customerId == request.auth.uid || isAdmin());
+    }
+
+    // --- 6. Platform Commission Configuration (Admin Write, Signed-In Read) ---
+    match /config/{configId} {
+      allow get: if isSignedIn() && configId == 'platform';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+        configId == 'platform' &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().keys().hasAll([
+          'defaultCommissionPct', 'minimumBookingInr', 'platformFeeInr',
+          'regionName', 'currencyCode', 'supportEmail', 'updatedBy', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'defaultCommissionPct', 'minimumBookingInr', 'platformFeeInr',
+          'regionName', 'currencyCode', 'supportEmail', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidPlatformConfig(incoming());
+
+      allow update: if isAdmin() &&
+        configId == 'platform' &&
+        incoming().updatedBy == request.auth.uid &&
+        isValidPlatformConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'defaultCommissionPct', 'minimumBookingInr', 'platformFeeInr',
+          'regionName', 'currencyCode', 'supportEmail', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}
